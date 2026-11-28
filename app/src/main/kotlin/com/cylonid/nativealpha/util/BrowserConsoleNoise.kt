@@ -12,6 +12,9 @@ package com.cylonid.nativealpha.util
  * - CSP 拦截 data: 请求（Cloudflare Turnstile 等，站点自身策略正常执行）
  * - 验证码隐形样式探针（Turnstile console.error 格式化垃圾输出）
  * - "[object X]" 异常字符串化残渣（无信息量，判读价值为零）
+ * - "[Report Only]" CSP 报告（报告模式仅上报未拦截，v2.4.16 实测 chatgpt 单条）
+ * - requestStorageAccess 拒绝（WebView 无第三方存储访问的固定行为文案，
+ *   Google reCAPTCHA 嵌入场景必现，站点功能不受影响）
  */
 internal object BrowserConsoleNoise {
 
@@ -31,6 +34,12 @@ internal object BrowserConsoleNoise {
             message.contains("font-size:0;color:transparent") ||
             // 异常对象被字符串化的无信息量残渣（Discourse 等：
             // "[object DOMException]" 连异常类型都拿不到，留痕无判读价值）
-            message.startsWith("[object")
+            message.startsWith("[object") ||
+            // CSP 报告模式（Report-Only 头）：违规仅上报未实际拦截，
+            // 站点行为正常，壳侧无可行动作
+            message.startsWith("[Report Only]") ||
+            // WebView 无第三方存储访问（storage access 默认拒绝）的固定
+            // 行为文案：reCAPTCHA 嵌入场景必现，非站点缺陷
+            message.startsWith("requestStorageAccess: Permission denied")
     }
 }

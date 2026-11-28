@@ -18,6 +18,7 @@ import androidx.core.net.toUri
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import com.cylonid.nativealpha.model.AppErrorEntry
+import com.cylonid.nativealpha.util.Const
 import com.cylonid.nativealpha.util.ErrorReporter
 import com.cylonid.nativealpha.model.ErrorType
 import com.cylonid.nativealpha.util.FeatureMetrics
@@ -47,6 +48,9 @@ internal abstract class SiteWebViewClient(
 
     /** 桌面模式视口脚本是否已随当前文档注入（新导航在 onPageStarted 重置） */
     private var viewportInjectedForCurrentDoc = false
+
+    /** retry 探针冷却时刻（连点合并：一次白屏用户连点 8 次=8 条无信息增量） */
+    private var lastRetryProbeAt = 0L
 
     override fun onReceivedHttpAuthRequest(
         view: WebView,
@@ -119,8 +123,13 @@ internal abstract class SiteWebViewClient(
         viewportInjectedForCurrentDoc = false
         // 新页面加载：宿主重置加载 UI 状态（白屏检测/进度计时/动画起点）
         site.onPageLoadStarted()
-        // 导航时间线（刷新定谳：与 error_page/blank_screen 对齐判读）
-        ErrorReporter.probe(site.siteContext, "PageLoad", "page_nav", fields = mapOf("url" to url))
+        // 导航时间线（刷新定谳：与 error_page/blank_screen 对齐判读）。
+        // 壳内错误页（file:///android_asset/errorSite/）是确定性导航非站点
+        // 行为，不打——真实站点导航才进时间线（白屏路径 page_nav 由
+        // blank_screen_triggered 主条代表，三连并一）
+        if (!url.startsWith(Const.ERROR_SITE_URL_PREFIX)) {
+            ErrorReporter.probe(site.siteContext, "PageLoad", "page_nav", fields = mapOf("url" to url))
+        }
         // 统计埋点：记录加载开始时间
         site.pageLoadStartTime = System.currentTimeMillis()
         super.onPageStarted(view, url, favicon)
@@ -318,10 +327,16 @@ internal abstract class SiteWebViewClient(
             return true
         }
 
-        // 错误页重试：重新加载失败时的原地址（恢复用户 textZoom）
+        // 错误页重试：重新加载失败时的原地址（恢复用户 textZoom）。
+        // 探针 2s 冷却：加载中页面仍在错误页，连点只产生重复记录——
+        // 合并连点（重试动作本身每次都执行，仅打点降频）
         if (url.startsWith(RETRY_URL)) {
-            ErrorReporter.probe(site.siteContext, "PageLoad", "retry_clicked",
-                fields = mapOf("target" to site.retryUrl))
+            val now = System.currentTimeMillis()
+            if (now - lastRetryProbeAt > 2_000) {
+                lastRetryProbeAt = now
+                ErrorReporter.probe(site.siteContext, "PageLoad", "retry_clicked",
+                    fields = mapOf("target" to site.retryUrl))
+            }
             if (site.retryUrl.isNotEmpty()) {
                 val webapp = site.webapp
                 if (webapp != null) view.settings.textZoom = webapp.textZoom

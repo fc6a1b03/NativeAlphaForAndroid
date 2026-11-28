@@ -144,17 +144,36 @@ class App : Application() {
 
         @JvmStatic
         fun getAppContext(): Context = context
+
+        /**
+         * 异常退出原因白名单（探针取证集）：LMK/崩溃/ANR/信号终止/资源滥用/
+         * 依赖死亡/初始化失败。用户主动滑杀、更新、权限变更等确定性退出
+         * 零诊断价值不入集（探针瘦身：实测 12.6h 28 条中 24 条为
+         * SwipeUpClean 正常退出）。
+         */
+        private val ABNORMAL_EXIT_REASONS = setOf(
+            ApplicationExitInfo.REASON_LOW_MEMORY,
+            ApplicationExitInfo.REASON_CRASH,
+            ApplicationExitInfo.REASON_CRASH_NATIVE,
+            ApplicationExitInfo.REASON_ANR,
+            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE,
+            ApplicationExitInfo.REASON_SIGNALED,
+            ApplicationExitInfo.REASON_DEPENDENCY_DIED,
+            ApplicationExitInfo.REASON_INITIALIZATION_FAILURE
+        )
     }
 
     /**
      * 上次进程退出原因探针（v2.4.8 定谳「两次 app_start 相隔 4 秒却零 CRASH」）：
      * LMK 回收、崩溃兜底写入失败、还是用户手动清理，系统 ExitInfo 直接给答案，
-     * 不再靠间接推断。每进程启动至多一条 INFO。
+     * 不再靠间接推断。每进程启动至多一条 INFO；仅异常退出取证（白名单见
+     * companion）。
      */
     private fun reportLastExitReason() {
         try {
             val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
             val last = am.getHistoricalProcessExitReasons(packageName, 0, 1).firstOrNull() ?: return
+            if (last.reason !in ABNORMAL_EXIT_REASONS) return
             ErrorReporter.probe(
                 this, "App", "app_exit_reason",
                 fields = mapOf(

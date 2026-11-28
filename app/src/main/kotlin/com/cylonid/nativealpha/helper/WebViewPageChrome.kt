@@ -238,7 +238,13 @@ class WebViewPageChrome(private val activity: WebViewActivity) {
         val idle = System.currentTimeMillis() - activity.lastProgressTime
         if (idle >= Const.BLANK_SCREEN_TIMEOUT_MS && activity.lastProgress < 100) {
             ErrorReporter.probe(activity, TAG, "blank_screen_triggered",
-                fields = mapOf("idleMs" to idle, "progress" to activity.lastProgress))
+                fields = mapOf(
+                    "idleMs" to idle,
+                    "progress" to activity.lastProgress,
+                    // 错误页码并入主条（白屏路径恒 timeout——loadCustomErrorPage
+                    // 不再重复打 error_page，三连并一）
+                    "code" to "timeout"
+                ))
             // Android 17 LNA 双形态判定：私网未授权的拦截在 API 37 GA 镜像
             // 实测为连接静默挂起（无 onReceivedError 回调，坑位 21 的 opt-in
             // 镜像才有回调）——白屏检测是唯一出场路径，timeout 错误页必须
@@ -262,7 +268,8 @@ class WebViewPageChrome(private val activity: WebViewActivity) {
                 activity.pageLoadStartTime = 0
                 activity.wv!!.stopLoading()
                 loadCustomErrorPage(
-                    "timeout", activity.getString(R.string.blank_screen_detected), lnaNeeded
+                    "timeout", activity.getString(R.string.blank_screen_detected), lnaNeeded,
+                    probe = false
                 )
             }
         }
@@ -281,10 +288,16 @@ class WebViewPageChrome(private val activity: WebViewActivity) {
      * 行与授权按钮——timeout 码本身分类不出权限拦截，必须由调用方传位。
      */
     fun loadCustomErrorPage(
-        code: String?, desc: String?, forcePermissionReason: Boolean = false
+        code: String?, desc: String?, forcePermissionReason: Boolean = false,
+        probe: Boolean = true
     ) {
         val wv = activity.wv ?: return
-        ErrorReporter.probe(activity, TAG, "error_page", fields = mapOf("code" to (code ?: "")))
+        // 白屏检测路径不重复打点（blank_screen_triggered 已是主条且并 code
+        // 字段——三连并一，实测每次白屏省 2 条）；onReceivedError 主帧路径
+        // 默认打（该入口无前置主条）
+        if (probe) {
+            ErrorReporter.probe(activity, TAG, "error_page", fields = mapOf("code" to (code ?: "")))
+        }
         // 主帧失败标记：错误页自身也会回调 onPageFinished——finished 时
         // 据此区分「真成功」与「失败页完成」，避免误停断线监视
         lastMainFrameFailed = true
@@ -318,7 +331,7 @@ class WebViewPageChrome(private val activity: WebViewActivity) {
             // HTML 据此控制 LNA 授权按钮显隐（permission 时显示）
             val kindKey = kind.name.lowercase()
             wv.loadUrl(
-                "file:///android_asset/errorSite/error_" + lang
+                Const.ERROR_SITE_URL_PREFIX + "error_" + lang
                     + ".html?code=" + safeCode + "&desc=" + encodedDesc
                     + "&reason=" + encodedReason + "&kind=" + kindKey
             )

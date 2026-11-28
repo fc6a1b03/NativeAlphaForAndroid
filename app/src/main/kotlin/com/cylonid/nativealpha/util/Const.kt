@@ -19,6 +19,10 @@ object Const {
      *  extra 时回落 baseUrl */
     const val INTENT_OVERRIDE_URL = "override_url"
 
+    /** 应用内错误页地址前缀（共享：PageChrome 构造 URL / BrowserClient
+     *  page_nav 探针跳过判定——错误页是壳内确定性导航，非站点行为） */
+    const val ERROR_SITE_URL_PREFIX = "file:///android_asset/errorSite/"
+
 
     // ===== 应用错误日志 =====
     /** 应用错误日志保留窗口（天）：超龄清理 + 导出/崩溃提示过滤统一口径 */
