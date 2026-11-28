@@ -61,7 +61,7 @@ object ThemeUtils {
     @JvmStatic
     @Suppress("DEPRECATION") // statusBarColor/navigationBarColor 赋值 API 35+ 为 no-op
     // （内容已强制 edge-to-edge 铺到系统栏后），API 31-34 仍需其渲染栏底色
-    fun applySystemBarColors(activity: Activity, siteColor: Int? = null) {
+    fun applySystemBarColors(activity: Activity, siteColor: Int? = null, probeReset: Boolean = true) {
         try {
             val dark = isDarkTheme(activity)
             // 站点 theme-color 优先（用户定调「直接取站点消息改变 UI 渲染」）：
@@ -90,8 +90,11 @@ object ThemeUtils {
             // 实机取证（节流）：仅当「颜色 + 页面」相对上次发生变化时记一条。
             // 同一页面重复调用（onCreate/onResume/onConfigurationChanged 都会来）
             // 不落盘，避免日志刷爆；换页面即使同色也记——否则跳转链路取证断档。
+            // probeReset=false：换页重置调用（siteColor=null 清旧色）不取证——
+            // 它是确定性代码路径，信息由随后的站点色上报条隐含（实测每页
+            // 重置+上报双条把 sysbar_apply 灌到日均 104 条，v2.4.16 探针瘦身）
             val probeKey = activity.javaClass.simpleName to color
-            if (lastProbedKey != probeKey) {
+            if (probeReset && lastProbedKey != probeKey) {
                 lastProbedKey = probeKey
                 val cfg = activity.resources.configuration
                 val nightMode = when (cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK) {

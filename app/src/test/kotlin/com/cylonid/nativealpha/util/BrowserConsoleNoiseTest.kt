@@ -80,4 +80,24 @@ class BrowserConsoleNoiseTest {
         assertFalse(BrowserConsoleNoise.isNoise(null))
         assertFalse(BrowserConsoleNoise.isNoise(""))
     }
+
+    @Test
+    fun `csp report-only mode is noise`() {
+        // 报告模式违规仅上报未实际拦截（v2.4.16 实测 chatgpt 单条/会话）
+        assertTrue(
+            BrowserConsoleNoise.isNoise(
+                "[Report Only] Refused to evaluate a string as JavaScript because 'unsafe-eval' is not an allowed source"
+            )
+        )
+    }
+
+    @Test
+    fun `requestStorageAccess denial is noise`() {
+        // WebView 无第三方存储访问的固定行为文案（reCAPTCHA 嵌入必现）
+        assertTrue(
+            BrowserConsoleNoise.isNoise("requestStorageAccess: Permission denied.")
+        )
+        // 非 denied 变体（如 prompt 流程）不误伤
+        assertFalse(BrowserConsoleNoise.isNoise("requestStorageAccess: prompt accepted"))
+    }
 }

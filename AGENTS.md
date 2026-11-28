@@ -13,7 +13,7 @@ PWA 风格 Android 应用，并为高频文本流场景（AI 对话、代码生�
 
 - **应用名**：WebNative
 - **包名 / namespace / applicationId**：`com.cylonid.nativealpha`
-- **当前版本**：`2.4.16`（`versionCode 2416`）
+- **当前版本**：`2.4.17`（`versionCode 2417`）
 - **最低 SDK**：31（Android 12）
 - **目标 / 编译 SDK**：37
 - **开源协议**：GPL-3.0
@@ -451,11 +451,10 @@ Android SDK 路径已配置在 local.properties
 
 ---
 
-*最后更新：2026-11-12（**v2.4.16 发版**：域名路由接管（默认浏览器按域名
-进匹配 WebApp，DomainRouter 纯函数+override URL 保留完整路径+瞬态浏览
-兜底+设置页默认浏览器引导）+ 备份导入确认门 + 文件选择物化 32MB 字节
-预算与 chooser/ 残留 24h 时效清理 + 运行时权限请求全局队列 + 导出读出
-侧二次脱敏终检 + 瞬态浏览秒退存量修复（loadURL 负 ID 误 finish，扫码
-同踩）+ THIRD_PARTY_NOTICES.md。模拟器全链路实证；真机项（外链源/
-ROM 默认页/chooser 总是路径/登录态路由/C5 大文件）待回传）。**待实机
-回传：linux.do 登录深色页最终效果 + v2.4.11 噪音 WARNING 清零口径**）。
+*最后更新：2026-11-28（**v2.4.17 发版**：诊断日志探针瘦身——真机 12.6h
+导出实勘日均 716 条超配额 43%，六项缩减（sysbar_apply 重置条豁免/
+theme_signal t7 同值回音降频首条必留/app_exit_reason 异常白名单/
+BrowserConsoleNoise+2 固定噪音/retry 2s 冷却/白屏三连并一）降至约 276
+条/天（配额 55%），全部为无信息增量重复与固定无害噪音，应用行为零改动；
+vaultwarden wasm 断流案定谳手机出口链路时间窗口故障，壳无责）。
+**待实机回传：linux.do 登录深色页最终效果 + v2.4.11 噪音 WARNING 清零口径**）。

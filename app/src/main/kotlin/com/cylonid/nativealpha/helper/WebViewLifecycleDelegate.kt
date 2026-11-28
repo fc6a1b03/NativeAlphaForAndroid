@@ -72,6 +72,10 @@ class WebViewLifecycleDelegate(private val activity: WebViewActivity) {
      *  每次 handleIntent 重置——无 extra 时回落 baseUrl，不复用旧值） */
     private var pendingOverrideUrl: String? = null
 
+    /** t7 回音已记录标记（本页首次回音=通道活性确认必记，同值后续降频）；
+     *  handleIntent 每页重置 */
+    private var t7EchoLogged = false
+
     /** 后台回收标记：true=WebView 实例已被分级回收，onStart 需重建 */
     private var recycled = false
 
@@ -112,6 +116,8 @@ class WebViewLifecycleDelegate(private val activity: WebViewActivity) {
         // 域名路由覆盖 URL：仅命中已注册 WebApp 的启动带此 extra；每次重置
         // （onNewIntent 复用实例再进时无 extra 必须回落 baseUrl）
         pendingOverrideUrl = intent.getStringExtra(Const.INTENT_OVERRIDE_URL)
+        // t7 回音记录标记按页重置（新页面首次回音重新必记）
+        t7EchoLogged = false
         EntryPointUtils.entryPointReached(activity)
         // 重置错误页重试目标（新应用加载，避免残留旧地址）
         activity.retryUrl = ""
@@ -200,9 +206,10 @@ class WebViewLifecycleDelegate(private val activity: WebViewActivity) {
         // 必须在 setContentView 之后 findViewById——视图未建立时返回 null（886b145 回归修复）
         val webview = activity.findViewById<WebView>(R.id.webview).also { activity.wv = it }
         // 站点主题色状态重置：本页尚未上报前先回落应用主题色，避免沿用上一站
-        // 的 theme-color（同实例换站/新导航时旧色残留）
+        // 的 theme-color（同实例换站/新导航时旧色残留）。probeReset=false：
+        // 确定性重置路径不取证（探针瘦身，信息由随后的站点色上报条隐含）
         activity.currentSiteColor = null
-        ThemeUtils.applySystemBarColors(activity, null)
+        ThemeUtils.applySystemBarColors(activity, null, probeReset = false)
         // 网页事件桥注册（P5：仅配规则站；JS 侧经 hook 代理转发）
         WebeventRuntime.attachBridge(webview, activity.webappID)
 
@@ -229,10 +236,15 @@ class WebViewLifecycleDelegate(private val activity: WebViewActivity) {
                 // 缓存供后续重放（系统切深浅色/回前台时页面不会重发 meta）
                 activity.currentSiteColor = effective
                 ThemeUtils.applySystemBarColors(activity, effective)
-                // 诊断探针（事件级）：t7 必记（JS 活性确认——踢了没回音=页面
-                // 通道死，实机定谳关键）；其余触发器仅值变化时记。site 脱敏
-                // 走 ErrorReporter 统一收口
-                if (src == "t7" || prev != effective) {
+                // 诊断探针（事件级）：t7 仅「值变化或本页首次回音」时记——
+                // 首条回音=通道活性确认必留；同值后续回音无信息增量（实测
+                // 26 条/12.6h 洪泛源，resume/configChanged 踢出同值回音占
+                // theme_signal 四分之一）。「踢了没回音=通道死」判定不受
+                // 影响：报障时刻 t7 缺记录结合 page_nav（页面存活）即可推断。
+                // 其余触发器仅值变化时记。site 脱敏走 ErrorReporter 统一收口
+                val t7FirstEcho = src == "t7" && !t7EchoLogged
+                if (src == "t7") t7EchoLogged = true
+                if (prev != effective || t7FirstEcho) {
                     // color=none（判定不干预）时附信号原文：无声明/背景透明等
                     // 页面形态一次定谳，避免「白栏」类报障的多轮盲查
                     val nullReason = if (effective == null) {
